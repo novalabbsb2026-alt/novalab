@@ -863,74 +863,15 @@ export default function PainelLaboratorios({
               })}
             </div>
           </div>
-
-          {/* Seção 2: Módulos de Fábrica (Menu Superior Original agora na Lateral!) */}
-          <div>
-            <span style={{
-              display: 'block',
-              padding: '0 8px 6px 8px',
-              fontSize: '0.68rem',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              color: T.textLight,
-              letterSpacing: '0.06em'
-            }}>
-              Operação de Fábrica
-            </span>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-              {factoryNavItems.map(item => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      if (onNavigate) {
-                        onNavigate(item.tab);
-                      }
-                    }}
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '9px 12px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      backgroundColor: 'transparent',
-                      color: T.textSecondary,
-                      fontWeight: 500,
-                      fontSize: '0.82rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.12s ease'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = T.surfaceElevated;
-                      e.currentTarget.style.color = T.textPrimary;
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'transparent';
-                      e.currentTarget.style.color = T.textSecondary;
-                    }}
-                  >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <Icon size={16} style={{ color: T.textLight }} />
-                      <span>{item.label}</span>
-                    </span>
-                    <ChevronRight size={13} style={{ color: T.textLight }} />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
 
-        {/* Rodapé da Sidebar: Laboratório Ativo e Perfil */}
+        {/* Rodapé da Sidebar: Identificação Independente da Plataforma SaaS */}
         <div style={{
           padding: '14px 16px',
           borderTop: `1px solid ${T.border}`,
           backgroundColor: T.bg
         }}>
-          {/* Card do Laboratório em Uso */}
+          {/* Card da Plataforma Master (Desvinculada de Laboratórios) */}
           <div style={{
             padding: '10px',
             backgroundColor: T.surface,
@@ -940,14 +881,14 @@ export default function PainelLaboratorios({
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '0.68rem', fontWeight: 700, color: T.textLight, textTransform: 'uppercase' }}>
-                Laboratório Ativo
+                Plataforma SaaS
               </span>
-              <span style={{ fontSize: '0.62rem', fontWeight: 700, color: T.emerald, backgroundColor: T.emeraldBg, padding: '1px 5px', borderRadius: '3px' }}>
-                Em Uso
+              <span style={{ fontSize: '0.62rem', fontWeight: 700, color: T.goldDark, backgroundColor: T.goldBg, padding: '1px 5px', borderRadius: '3px' }}>
+                Global
               </span>
             </div>
             <div style={{ fontWeight: 700, fontSize: '0.82rem', color: T.textPrimary, marginTop: '3px' }}>
-              {currentUser?.tenant_name || laboratory?.name || 'Nova LAB Matriz'}
+              OptiMind Master
             </div>
           </div>
 

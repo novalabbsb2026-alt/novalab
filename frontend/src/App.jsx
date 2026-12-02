@@ -71,11 +71,18 @@ function App() {
     const token = localStorage.getItem('factory_token');
     const role = localStorage.getItem('factory_user_role');
     const name = localStorage.getItem('factory_user_name');
-    const tenant_id = localStorage.getItem('factory_tenant_id');
-    const tenant_name = localStorage.getItem('factory_tenant_name') || 'Nova LAB Matriz';
-    const tenant_slug = localStorage.getItem('factory_tenant_slug') || 'matriz';
     const is_superadmin = localStorage.getItem('factory_is_superadmin') === 'true';
-    const active_tenant_id = localStorage.getItem('factory_active_tenant_id') || tenant_id;
+    const is_impersonating = localStorage.getItem('factory_is_impersonating') === 'true';
+    const tenant_id = is_superadmin && !is_impersonating ? '' : localStorage.getItem('factory_tenant_id');
+    const tenant_name = is_superadmin && !is_impersonating
+      ? 'OptiMind Plataforma'
+      : (localStorage.getItem('factory_tenant_name') || 'Nova LAB Matriz');
+    const tenant_slug = is_superadmin && !is_impersonating
+      ? 'platform'
+      : (localStorage.getItem('factory_tenant_slug') || 'matriz');
+    const active_tenant_id = is_superadmin && !is_impersonating
+      ? ''
+      : (localStorage.getItem('factory_active_tenant_id') || tenant_id);
     if (token && role && name) {
       return { token, role, name, tenant_id, tenant_name, tenant_slug, is_superadmin, active_tenant_id };
     }
@@ -390,6 +397,9 @@ function App() {
           <button
             onClick={() => {
               localStorage.removeItem('factory_is_impersonating');
+              localStorage.removeItem('factory_active_tenant_id');
+              localStorage.setItem('factory_tenant_name', 'OptiMind Plataforma');
+              localStorage.setItem('factory_tenant_slug', 'platform');
               setActiveTab('painel-laboratorios');
               window.location.reload();
             }}

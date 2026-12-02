@@ -102,9 +102,14 @@ async def login(
     # Obtém o nome da role
     role_name = user.role.name if user.role else "Operador"
     
-    tenant_id = user.tenant_id
-    tenant_name = user.tenant.name if user.tenant else "Nova LAB Matriz"
-    tenant_slug = user.tenant.slug if user.tenant else "matriz"
+    if user.is_superadmin:
+        tenant_id = None
+        tenant_name = "OptiMind Plataforma"
+        tenant_slug = "platform"
+    else:
+        tenant_id = user.tenant_id
+        tenant_name = user.tenant.name if user.tenant else "Nova LAB Matriz"
+        tenant_slug = user.tenant.slug if user.tenant else "matriz"
 
     return Token(
         access_token=access_token,

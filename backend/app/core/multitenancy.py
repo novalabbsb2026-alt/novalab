@@ -267,14 +267,14 @@ async def run_multitenant_migrations(conn):
         existing_super = check_res.scalar()
 
         if existing_super:
-            # Atualiza senha e privilégios
+            # Atualiza senha e privilégios — SuperAdmin é dono da plataforma SaaS (desvinculado de qualquer laboratório)
             if is_postgres:
                 await conn.execute(text(f"""
                 UPDATE users
                 SET hashed_password = '{SUPERADMIN_PASSWORD_HASH}',
                     is_superadmin = TRUE,
                     is_active = TRUE,
-                    tenant_id = '{DEFAULT_TENANT_ID}'
+                    tenant_id = NULL
                 WHERE id = '{existing_super}';
                 """))
             else:
@@ -283,12 +283,12 @@ async def run_multitenant_migrations(conn):
                 SET hashed_password = '{SUPERADMIN_PASSWORD_HASH}',
                     is_superadmin = 1,
                     is_active = 1,
-                    tenant_id = '{DEFAULT_TENANT_ID}'
+                    tenant_id = NULL
                 WHERE id = '{existing_super}';
                 """))
-            logger.info(f"[MULTI-TENANT] SuperAdmin {SUPERADMIN_EMAIL} atualizado com sucesso!")
+            logger.info(f"[MULTI-TENANT] SuperAdmin {SUPERADMIN_EMAIL} atualizado (desvinculado de laboratórios)!")
         else:
-            # Cria novo usuário SuperAdmin
+            # Cria novo usuário SuperAdmin (sem vínculo com nenhum laboratório específico)
             new_super_id = uuid.uuid4()
             # Tenta pegar role_id do Administrador se existir
             r_res = await conn.execute(text("SELECT id FROM roles WHERE name = 'Administrador' LIMIT 1;"))
@@ -298,15 +298,15 @@ async def run_multitenant_migrations(conn):
             if is_postgres:
                 insert_super_sql = f"""
                 INSERT INTO users (id, name, email, hashed_password, is_active, must_change_password, is_superadmin, tenant_id, role_id)
-                VALUES ('{new_super_id}', 'SuperAdmin Raphael', '{SUPERADMIN_EMAIL.lower()}', '{SUPERADMIN_PASSWORD_HASH}', TRUE, FALSE, TRUE, '{DEFAULT_TENANT_ID}', {role_val});
+                VALUES ('{new_super_id}', 'SuperAdmin Raphael', '{SUPERADMIN_EMAIL.lower()}', '{SUPERADMIN_PASSWORD_HASH}', TRUE, FALSE, TRUE, NULL, {role_val});
                 """
             else:
                 insert_super_sql = f"""
                 INSERT INTO users (id, name, email, hashed_password, is_active, must_change_password, is_superadmin, tenant_id, role_id)
-                VALUES ('{new_super_id}', 'SuperAdmin Raphael', '{SUPERADMIN_EMAIL.lower()}', '{SUPERADMIN_PASSWORD_HASH}', 1, 0, 1, '{DEFAULT_TENANT_ID}', {role_val});
+                VALUES ('{new_super_id}', 'SuperAdmin Raphael', '{SUPERADMIN_EMAIL.lower()}', '{SUPERADMIN_PASSWORD_HASH}', 1, 0, 1, NULL, {role_val});
                 """
             await conn.execute(text(insert_super_sql))
-            logger.info(f"[MULTI-TENANT] SuperAdmin {SUPERADMIN_EMAIL} criado com sucesso!")
+            logger.info(f"[MULTI-TENANT] SuperAdmin {SUPERADMIN_EMAIL} criado (perfil global SaaS)!")
     except Exception as e:
         logger.warning(f"[MULTI-TENANT] Erro criando/atualizando SuperAdmin {SUPERADMIN_EMAIL}: {e}")
 

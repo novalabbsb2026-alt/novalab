@@ -40,7 +40,7 @@ api.interceptors.request.use(
       config.headers['Authorization'] = `Bearer ${token}`;
     }
     const activeTenantId = localStorage.getItem('factory_active_tenant_id');
-    if (activeTenantId) {
+    if (activeTenantId && activeTenantId !== 'null' && activeTenantId !== 'undefined') {
       config.headers['X-Tenant-ID'] = activeTenantId;
     }
     return config;

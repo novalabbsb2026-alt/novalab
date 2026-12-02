@@ -70,23 +70,28 @@ async def get_current_user(
     })
 
     # Resolução do Tenant Ativo
-    active_tenant_id = user.tenant_id or DEFAULT_TENANT_ID
-    tenant_name = user.tenant.name if user.tenant else "Nova LAB Matriz"
-    tenant_slug = user.tenant.slug if user.tenant else "matriz"
-
-    # SuperAdmin pode alternar o tenant ativo via cabeçalho X-Tenant-ID
-    if user.is_superadmin and x_tenant_id:
-        try:
-            target_tenant_uuid = uuid.UUID(x_tenant_id)
-            tenant_stmt = select(Tenant).where(Tenant.id == target_tenant_uuid, Tenant.is_active == True)
-            tenant_res = await db.execute(tenant_stmt)
-            target_tenant = tenant_res.scalars().first()
-            if target_tenant:
-                active_tenant_id = target_tenant.id
-                tenant_name = target_tenant.name
-                tenant_slug = target_tenant.slug
-        except Exception:
-            pass
+    if user.is_superadmin:
+        # Dono do software (SuperAdmin) é desvinculado de qualquer laboratório por padrão
+        active_tenant_id = None
+        tenant_name = "OptiMind Plataforma"
+        tenant_slug = "platform"
+        # Apenas quando o SuperAdmin entra explicitamente em suporte (X-Tenant-ID), vincula ao laboratório alvo
+        if x_tenant_id and x_tenant_id.strip() not in ("", "null", "undefined"):
+            try:
+                target_tenant_uuid = uuid.UUID(x_tenant_id.strip())
+                tenant_stmt = select(Tenant).where(Tenant.id == target_tenant_uuid, Tenant.is_active == True)
+                tenant_res = await db.execute(tenant_stmt)
+                target_tenant = tenant_res.scalars().first()
+                if target_tenant:
+                    active_tenant_id = target_tenant.id
+                    tenant_name = target_tenant.name
+                    tenant_slug = target_tenant.slug
+            except Exception:
+                pass
+    else:
+        active_tenant_id = user.tenant_id or DEFAULT_TENANT_ID
+        tenant_name = user.tenant.name if user.tenant else "Nova LAB Matriz"
+        tenant_slug = user.tenant.slug if user.tenant else "matriz"
 
     # Injeta contexto do Tenant ativo para os hooks do SQLAlchemy e endpoints
     current_tenant_ctx.set({

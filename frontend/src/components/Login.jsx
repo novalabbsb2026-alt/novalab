@@ -56,11 +56,11 @@ const Login = ({ onLoginSuccess }) => {
         localStorage.setItem('token', access_token);
         localStorage.setItem('factory_user_role', role);
         localStorage.setItem('factory_user_name', name);
-        localStorage.setItem('factory_tenant_id', tenant_id || '');
-        localStorage.setItem('factory_tenant_name', tenant_name || 'Nova LAB Matriz');
-        localStorage.setItem('factory_tenant_slug', tenant_slug || 'matriz');
+        localStorage.setItem('factory_tenant_id', is_superadmin ? '' : (tenant_id || ''));
+        localStorage.setItem('factory_tenant_name', is_superadmin ? 'OptiMind Plataforma' : (tenant_name || 'Nova LAB Matriz'));
+        localStorage.setItem('factory_tenant_slug', is_superadmin ? 'platform' : (tenant_slug || 'matriz'));
         localStorage.setItem('factory_is_superadmin', is_superadmin ? 'true' : 'false');
-        localStorage.setItem('factory_active_tenant_id', tenant_id || '');
+        localStorage.setItem('factory_active_tenant_id', is_superadmin ? '' : (tenant_id || ''));
 
         // Dispara o callback de sucesso
         onLoginSuccess(sessionUser);
@@ -111,11 +111,11 @@ const Login = ({ onLoginSuccess }) => {
       localStorage.setItem('token', tempLoginData.token);
       localStorage.setItem('factory_user_role', tempLoginData.role);
       localStorage.setItem('factory_user_name', tempLoginData.name);
-      localStorage.setItem('factory_tenant_id', tempLoginData.tenant_id || '');
-      localStorage.setItem('factory_tenant_name', tempLoginData.tenant_name || 'Nova LAB Matriz');
-      localStorage.setItem('factory_tenant_slug', tempLoginData.tenant_slug || 'matriz');
+      localStorage.setItem('factory_tenant_id', tempLoginData.is_superadmin ? '' : (tempLoginData.tenant_id || ''));
+      localStorage.setItem('factory_tenant_name', tempLoginData.is_superadmin ? 'OptiMind Plataforma' : (tempLoginData.tenant_name || 'Nova LAB Matriz'));
+      localStorage.setItem('factory_tenant_slug', tempLoginData.is_superadmin ? 'platform' : (tempLoginData.tenant_slug || 'matriz'));
       localStorage.setItem('factory_is_superadmin', tempLoginData.is_superadmin ? 'true' : 'false');
-      localStorage.setItem('factory_active_tenant_id', tempLoginData.tenant_id || '');
+      localStorage.setItem('factory_active_tenant_id', tempLoginData.is_superadmin ? '' : (tempLoginData.tenant_id || ''));
 
       // Dispara o callback de sucesso
       onLoginSuccess(tempLoginData);
