@@ -90,24 +90,24 @@ def _normalize_query_datetime_params(conn, cursor, statement, parameters, contex
 @event.listens_for(Session, "do_orm_execute")
 def receive_do_orm_execute(execute_state):
     """
-    Interceptor do SQLAlchemy para particionamento Multi-Tenant seguro.
-    Aplica automaticamente o critério de filtro WHERE tenant_id = :active_tenant_id
-    em todas as consultas ORM para entidades que possuem a coluna tenant_id.
+    Interceptor hermético do SQLAlchemy para particionamento Multi-Tenant seguro.
+    Aplica automaticamente WHERE tenant_id = :active_tenant_id em TODAS as operações
+    ORM (SELECT, UPDATE e DELETE) para entidades que possuem a coluna tenant_id.
     """
     from sqlalchemy.orm import with_loader_criteria
     tenant_info = current_tenant_ctx.get()
+    if not tenant_info or not tenant_info.get("id"):
+        return
+    if execute_state.execution_options.get("include_all_tenants", False):
+        return
+
+    active_t_id = tenant_info.get("id")
+
     if (
         execute_state.is_select
         and not execute_state.is_column_load
         and not execute_state.is_relationship_load
-        and tenant_info
-        and tenant_info.get("id")
     ):
-        if execute_state.execution_options.get("include_all_tenants", False):
-            return
-
-        active_t_id = tenant_info.get("id")
-
         for mapper in Base.registry.mappers:
             cls = mapper.class_
             if hasattr(cls, "tenant_id") and cls.__name__ != "Tenant":
@@ -119,6 +119,15 @@ def receive_do_orm_execute(execute_state):
                         track_closure_variables=False
                     )
                 )
+    elif execute_state.is_update or execute_state.is_delete:
+        try:
+            entity_mapper = execute_state.bind_mapper
+            if entity_mapper is not None:
+                cls = entity_mapper.class_
+                if hasattr(cls, "tenant_id") and cls.__name__ != "Tenant":
+                    execute_state.statement = execute_state.statement.where(cls.tenant_id == active_t_id)
+        except Exception:
+            pass
 
 @event.listens_for(Session, "before_flush")
 def receive_before_flush(session, flush_context, instances):
@@ -167,9 +176,13 @@ def receive_before_flush(session, flush_context, instances):
         if obj.__class__.__name__ == "AuditLog":
             continue
         
-        # Auto-popula tenant_id caso a entidade pertença a um tenant e não tenha sido informado explicitamente
-        if current_t_id and hasattr(obj, "tenant_id") and getattr(obj, "tenant_id", None) is None:
-            setattr(obj, "tenant_id", current_t_id)
+        # Auto-popula e blinda tenant_id na criação (impede gravar registro em outra empresa)
+        if current_t_id and hasattr(obj, "tenant_id"):
+            existing_tid = getattr(obj, "tenant_id", None)
+            if existing_tid is None:
+                setattr(obj, "tenant_id", current_t_id)
+            elif str(existing_tid) != str(current_t_id) and not (tenant_info and tenant_info.get("is_superadmin")):
+                raise PermissionError("Violação Multi-Tenant: tentativa de gravar registro em outra empresa bloqueada.")
 
         attrs = {}
         for mapper_attr in obj.__mapper__.column_attrs:
@@ -208,6 +221,10 @@ def receive_before_flush(session, flush_context, instances):
     for obj in session.dirty:
         if obj.__class__.__name__ == "AuditLog":
             continue
+        if current_t_id and hasattr(obj, "tenant_id"):
+            obj_tid = getattr(obj, "tenant_id", None)
+            if obj_tid is not None and str(obj_tid) != str(current_t_id) and not (tenant_info and tenant_info.get("is_superadmin")):
+                raise PermissionError("Violação Multi-Tenant: tentativa de alterar registro de outra empresa bloqueada.")
             
         old_attrs = {}
         new_attrs = {}

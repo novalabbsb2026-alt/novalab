@@ -93,6 +93,14 @@ async def get_current_user(
         tenant_name = user.tenant.name if user.tenant else "Nova LAB Matriz"
         tenant_slug = user.tenant.slug if user.tenant else "matriz"
 
+        # Proteção anti-spoofing: cliente comum NUNCA pode operar sobre outro X-Tenant-ID
+        if x_tenant_id and x_tenant_id.strip() not in ("", "null", "undefined"):
+            if str(x_tenant_id.strip()).lower() != str(active_tenant_id).lower():
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Acesso negado: o X-Tenant-ID informado não pertence à sua empresa."
+                )
+
     # Injeta contexto do Tenant ativo para os hooks do SQLAlchemy e endpoints
     current_tenant_ctx.set({
         "id": active_tenant_id,

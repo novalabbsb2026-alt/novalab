@@ -196,3 +196,73 @@ async def test_batch_malote_creates_orders_end_to_end():
         assert res.results[2].inventory_warning is None
 
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_strict_multitenant_isolation_select_insert_update_delete():
+    from sqlalchemy import select, update, delete
+    from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+    from backend.app.core.database import Base
+    from backend.app.models.optical_store import OpticalStore
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    SessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    tenant_a = uuid.uuid4()
+    tenant_b = uuid.uuid4()
+
+    # 1. Tenant A cria ótica -> deve receber tenant_id = tenant_a automaticamente
+    tok = current_tenant_ctx.set({"id": tenant_a, "name": "Lab A", "slug": "lab-a", "is_superadmin": False})
+    try:
+        async with SessionLocal() as db:
+            store_a = OpticalStore(
+                id=uuid.uuid4(),
+                corporate_name="OTICA A LTDA",
+                trade_name="OTICA A",
+                cnpj="11.111.111/0001-11",
+            )
+            db.add(store_a)
+            await db.commit()
+            assert store_a.tenant_id == tenant_a
+    finally:
+        current_tenant_ctx.reset(tok)
+
+    # 2. Tenant B tenta ler, atualizar em lote e deletar em lote -> não deve ver nem afetar Tenant A
+    tok = current_tenant_ctx.set({"id": tenant_b, "name": "Lab B", "slug": "lab-b", "is_superadmin": False})
+    try:
+        async with SessionLocal() as db:
+            found_by_b = (await db.execute(select(OpticalStore))).scalars().all()
+            assert len(found_by_b) == 0
+
+            await db.execute(update(OpticalStore).values(trade_name="HACKEADO"))
+            await db.execute(delete(OpticalStore))
+            await db.commit()
+
+            # Tentar criar registro forçando tenant_id do Tenant A deve falhar com PermissionError
+            spoofed = OpticalStore(
+                id=uuid.uuid4(),
+                tenant_id=tenant_a,
+                corporate_name="SPOOF LTDA",
+                trade_name="SPOOF",
+                cnpj="22.222.222/0001-22",
+            )
+            db.add(spoofed)
+            with pytest.raises(PermissionError):
+                await db.flush()
+            await db.rollback()
+    finally:
+        current_tenant_ctx.reset(tok)
+
+    # 3. Confirma que os dados do Tenant A permanecem intactos
+    tok = current_tenant_ctx.set({"id": tenant_a, "name": "Lab A", "slug": "lab-a", "is_superadmin": False})
+    try:
+        async with SessionLocal() as db:
+            found_by_a = (await db.execute(select(OpticalStore))).scalars().all()
+            assert len(found_by_a) == 1
+            assert found_by_a[0].trade_name == "OTICA A"
+    finally:
+        current_tenant_ctx.reset(tok)
+
+    await engine.dispose()

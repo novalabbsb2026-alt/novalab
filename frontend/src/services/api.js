@@ -33,20 +33,45 @@ const api = axios.create({
 });
 
 // --- Interceptor de Request: injeta o token JWT e o Tenant ID ativo automaticamente ---
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('factory_token');
-    if (token) {
-      config.headers['Authorization'] = `Bearer ${token}`;
+const injectAuthAndTenantHeaders = (config) => {
+  const token = localStorage.getItem('factory_token');
+  if (token && !config.headers['Authorization']) {
+    config.headers['Authorization'] = `Bearer ${token}`;
+  }
+  const activeTenantId = localStorage.getItem('factory_active_tenant_id');
+  if (activeTenantId && activeTenantId !== 'null' && activeTenantId !== 'undefined') {
+    config.headers['X-Tenant-ID'] = activeTenantId;
+  }
+  return config;
+};
+
+api.interceptors.request.use(injectAuthAndTenantHeaders, (error) => Promise.reject(error));
+// Garante o mesmo isolamento em qualquer chamada feita diretamente com o axios global
+axios.interceptors.request.use(injectAuthAndTenantHeaders, (error) => Promise.reject(error));
+
+// Garante X-Tenant-ID e Authorization automaticamente em chamadas fetch('/api/...')
+if (typeof window !== 'undefined' && typeof window.fetch === 'function' && !window.__novalabFetchPatched) {
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    const url = typeof input === 'string' ? input : (input?.url || '');
+    const baseUrl = getBaseUrl();
+    const isApiCall = url.startsWith('/api/') || (baseUrl && url.startsWith(baseUrl));
+    if (isApiCall) {
+      const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
+      const token = localStorage.getItem('factory_token');
+      const activeTenantId = localStorage.getItem('factory_active_tenant_id');
+      if (token && !headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+      if (activeTenantId && activeTenantId !== 'null' && activeTenantId !== 'undefined' && !headers.has('X-Tenant-ID')) {
+        headers.set('X-Tenant-ID', activeTenantId);
+      }
+      return originalFetch(input, { ...init, headers });
     }
-    const activeTenantId = localStorage.getItem('factory_active_tenant_id');
-    if (activeTenantId && activeTenantId !== 'null' && activeTenantId !== 'undefined') {
-      config.headers['X-Tenant-ID'] = activeTenantId;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+    return originalFetch(input, init);
+  };
+  window.__novalabFetchPatched = true;
+}
 
 // --- Interceptor de Response: tratamento global de erros ---
 api.interceptors.response.use(
