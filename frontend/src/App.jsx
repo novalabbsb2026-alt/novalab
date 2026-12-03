@@ -103,7 +103,8 @@ function App() {
   });
 
   useEffect(() => {
-    if (!currentUser) return;
+    const isImpersonating = localStorage.getItem('factory_is_impersonating') === 'true';
+    if (!currentUser || (currentUser.is_superadmin && !isImpersonating)) return;
     const fetchBroadcasts = async () => {
       try {
         const res = await api.get('/tenants/broadcasts');
@@ -127,8 +128,11 @@ function App() {
   };
 
   useEffect(() => {
-    if (currentUser && currentUser.role === 'Administrador') {
+    const isImpersonating = localStorage.getItem('factory_is_impersonating') === 'true';
+    if (currentUser && currentUser.role === 'Administrador' && (!currentUser.is_superadmin || isImpersonating)) {
       setShowAlertsModal(true);
+    } else {
+      setShowAlertsModal(false);
     }
   }, [currentUser]);
 
@@ -168,7 +172,8 @@ function App() {
 
   // Busca dados do laboratório do backend ao carregar
   useEffect(() => {
-    if (currentUser) {
+    const isImpersonating = localStorage.getItem('factory_is_impersonating') === 'true';
+    if (currentUser && (!currentUser.is_superadmin || isImpersonating)) {
       const fetchLab = async () => {
         try {
           const response = await api.get('/laboratory/');
@@ -1227,11 +1232,13 @@ function App() {
         )}
 
 
-        <CentralAlertasFinanceiros
-          isOpen={showAlertsModal}
-          onClose={() => setShowAlertsModal(false)}
-          onNavigateToFinance={() => setActiveTab('finance-corp')}
-        />
+        {activeTab !== 'painel-laboratorios' && (!currentUser?.is_superadmin || localStorage.getItem('factory_is_impersonating') === 'true') && (
+          <CentralAlertasFinanceiros
+            isOpen={showAlertsModal}
+            onClose={() => setShowAlertsModal(false)}
+            onNavigateToFinance={() => setActiveTab('finance-corp')}
+          />
+        )}
 
         
         {activeTab === 'admin-users' && currentUser.role === 'Administrador' && (
