@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, DollarSign, Building2, Calendar, X, ArrowRight, Bell, BellOff, CheckCircle } from 'lucide-react';
-import { getBaseUrl } from '../services/api';
+import api from '../services/api';
 
 export default function CentralAlertasFinanceiros({ isOpen, onClose, onNavigateToFinance }) {
   const [data, setData] = useState(null);
@@ -8,12 +8,8 @@ export default function CentralAlertasFinanceiros({ isOpen, onClose, onNavigateT
   const [dismissingId, setDismissingId] = useState(null);
 
   const fetchAlerts = () => {
-    const token = localStorage.getItem('factory_token') || localStorage.getItem('token');
-    fetch(`${getBaseUrl()}/finance-corp/overdue-alerts`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    })
-      .then(res => res.ok ? res.json() : null)
-      .then(d => setData(d))
+    api.get('/finance-corp/overdue-alerts')
+      .then(res => setData(res.data || null))
       .catch(err => console.error('Erro ao carregar alertas financeiros:', err));
   };
 
@@ -27,14 +23,8 @@ export default function CentralAlertasFinanceiros({ isOpen, onClose, onNavigateT
     e.stopPropagation();
     setDismissingId(payableId);
     try {
-      const token = localStorage.getItem('factory_token') || localStorage.getItem('token');
-      const res = await fetch(`${getBaseUrl()}/finance-corp/payables/${payableId}/dismiss-alert`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        fetchAlerts();
-      }
+      await api.post(`/finance-corp/payables/${payableId}/dismiss-alert`);
+      fetchAlerts();
     } catch (err) {
       console.error('Erro ao dispensar alerta:', err);
     } finally {

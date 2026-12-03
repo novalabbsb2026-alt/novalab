@@ -154,7 +154,24 @@ async def get_overdue_alerts_endpoint(
 ):
     """
     Central de Alertas Financeiros consolidada (Recebíveis vencidos + Contas a Pagar com alerta ativo).
+    Isolada estritamente por laboratório (tenant_id) — nunca mistura alertas entre empresas.
     """
+    if not getattr(current_user, "active_tenant_id", None):
+        return {
+            "overdue_count": 0,
+            "due_today_count": 0,
+            "due_in_7_days_count": 0,
+            "total_overdue_amount": 0.0,
+            "overdue_stores": [],
+            "overdue_items": [],
+            "payable_alerts_count": 0,
+            "payable_overdue_count": 0,
+            "payable_due_today_count": 0,
+            "payable_due_soon_count": 0,
+            "payable_total_alert_amount": 0.0,
+            "payable_alerts": []
+        }
+
     await crud_financial_corp.sync_billing_cycles_to_receivables(db)
     receivables = await crud_financial_corp.get_accounts_receivable(db)
     payables = await crud_financial_corp.get_accounts_payable(db)

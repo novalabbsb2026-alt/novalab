@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.core.database import get_db
+from backend.app.api.deps import get_current_active_operator
 from backend.app.services.predictive import calculate_predictive_alerts, generate_purchase_plan_excel
 from backend.app.services.pdf_generator import generate_purchase_pdf
 import io
@@ -14,12 +15,16 @@ async def get_stock_predictions(
     lead_time_days: int = Query(7, description="Lead time (dias) do fornecedor"),
     safety_days: int = Query(5, description="Dias adicionais de consumo como estoque de segurança"),
     coverage_days: int = Query(15, description="Dias de cobertura para sugestão de compra"),
+    current_user: Any = Depends(get_current_active_operator),
     db: AsyncSession = Depends(get_db)
 ):
     """
     Lista a saúde do estoque de cada dioptria, calculando taxa de consumo,
     ponto de ressuprimento e sugerindo compras baseado no Lead Time.
+    Isolado estritamente por laboratório (tenant_id).
     """
+    if not getattr(current_user, "active_tenant_id", None):
+        return []
     return await calculate_predictive_alerts(
         db, lead_time_days=lead_time_days, safety_days=safety_days, coverage_days=coverage_days
     )
